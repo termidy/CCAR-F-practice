@@ -29,7 +29,7 @@ authentication error.
 
 ## The labs
 
-In course order. Each lab mirrors a script in [`shopassist/`](../shopassist/).
+In course order. Most labs mirror a script in [`shopassist/`](../shopassist/); labs on concept lectures have no script.
 
 | Lab | Practises | Script |
 | --- | --- | --- |
@@ -39,15 +39,21 @@ In course order. Each lab mirrors a script in [`shopassist/`](../shopassist/).
 | `lab_system_prompt` | Role and scope in the system prompt; a rule that must hold, checked in code | `rules.py` |
 | `lab_model_settings` | A model and an effort level for each step; check `stop_reason` before the customer sees a reply | - |
 | `lab_evaluation` | Two system prompts on the same test cases, scored by code | `evaluate.py` |
+| `lab_review_criteria` | A review bot that reports only real problems: explicit criteria, defined severities, a noisy category switched off | - |
 | `lab_tool_call` | One tool call end to end: `tool_use`, your function, `tool_result`, the answer | `tool_call.py` |
 | `lab_structured_output` | Schema-valid JSON with `output_config.format`; valid is not the same as correct | `extract.py` |
 | `lab_validation` | A nullable field, validation in code, a retry with the exact error | `validate.py` |
 | `lab_human_review` | Field-level confidence calibrated on labeled data, accuracy per group, stratified sampling | - |
+| `lab_message_batches` | A batch without paying twice: match results by `custom_id`, resubmit only the failures, test on a sample first | `batch.py` |
 | `lab_extract_returns` | BUILD: five emails in, `return_requests.json` out, a status per record | `build_extract.py` |
 | `lab_agentic_loop` | The loop: run every `tool_use` block, return every result, repeat until `end_turn` | `agent_loop.py` |
+| `lab_tool_routing` | Misrouted tool calls: descriptions that draw the boundary, then the keyword trigger in the system prompt | - |
 | `lab_tool_errors` | Not found is data; a real failure is a structured error with `is_error` | `tool_errors.py` |
+| `lab_case_context` | Long cases: case facts outside the summary, trimmed tool results, key findings first | - |
+| `lab_escalation_calls` | Escalate for a real reason, test the confidence-score idea before it ships, keep the limit in code | - |
 | `lab_support_agent` | BUILD: case facts in code, a hook before every tool call, a handoff with `escalate` | `agent.py` |
 | `lab_coordinator` | A coordinator and two subagents with their own tools; context passed explicitly | `coordinator.py` |
+| `lab_agent_failures` | Failures across agents: retry where they happen, report what you cannot fix, a final report that names its gaps | - |
 
 ## The simulator follows the current API
 
