@@ -41,9 +41,11 @@ teaches you nothing.
                     from the tool_result content you send back, errors included
     tool protocol   a tool_result must answer a tool_use from the turn before, as
                     the API requires
-    retired params  temperature, top_p, top_k, a prefill, and tool_choice "any" or
-                    a forced tool are rejected by current Opus, Sonnet and Fable
-                    models, as the API does; Haiku still accepts them
+    retired params  temperature, top_p, top_k and a prefill are rejected by current
+                    Claude models, as the API does; so are thinking turned off or
+                    given a budget where the model refuses it, a model id the API
+                    does not serve, and tool_choice "any" or a forced tool on Opus,
+                    Sonnet and Fable models
     stop_sequences  cuts at the marker, sets stop_reason="stop_sequence"
 
 Call `lab_info()` for the full disclosure, including the known gaps.
@@ -3203,22 +3205,50 @@ def _reject_blanks(**kwargs: Any) -> None:
         "named in the comment beside it, then run the cell again.".format(which))
 
 
-#: Model families that, in the course's current API, decide their own reasoning and
-#: reject the old sampling controls.
+#: Model families whose current models reject tool_choice "any" and a forced tool.
 _CURRENT_FAMILIES = re.compile(r"opus|sonnet|fable", re.I)
-EFFORT_LEVELS = ("low", "medium", "high", "max")
+EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+
+#: The model ids the API serves. Any other id - a typo, a retired model - is answered
+#: with 404 not_found_error, as the API answers it.
+KNOWN_MODELS = (
+    "claude-fable-5-2", "claude-fable-5-1", "claude-fable-5",
+    "claude-mythos-5-2", "claude-mythos-5-1", "claude-mythos-5",
+    "claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7",
+    "claude-opus-4-6", "claude-opus-4-5", "claude-opus-4-5-20251101",
+    "claude-sonnet-5-5", "claude-sonnet-5", "claude-sonnet-4-6",
+    "claude-haiku-5-5", "claude-haiku-4-5", "claude-haiku-4-5-20251001",
+)
+#: Thinking cannot be turned off on these, at any effort level.
+_THINKING_ALWAYS_ON = re.compile(r"opus-5-5|sonnet-5-5|fable|mythos")
+#: These turn thinking off only at effort "high" or below.
+_THINKING_OFF_UP_TO_HIGH = ("claude-haiku-5-5", "claude-opus-5")
+#: Older models that still take a fixed thinking budget (budget_tokens).
+_BUDGET_MODELS = ("claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-opus-4-6",
+                  "claude-sonnet-4-6", "claude-opus-4-5", "claude-opus-4-5-20251101")
+#: Older models that still accept a prefill of the assistant's reply.
+_PREFILL_MODELS = ("claude-haiku-4-5", "claude-haiku-4-5-20251001", "claude-opus-4-5",
+                   "claude-opus-4-5-20251101")
 
 
 def _reject_retired_controls(model: Any, temperature: Any, extra: Dict[str, Any],
-                             messages: Sequence[Any]) -> None:
-    """What the current Opus, Sonnet and Fable models refuse, refused the same way.
+                             messages: Sequence[Any], output_config: Any = None) -> None:
+    """What the current Claude models refuse, refused the same way.
 
-    Older code and tutorials set temperature, top_p or top_k, or prefill the start
-    of the reply. The course teaches leaving them out; a lab that still sends them
-    should fail the way the real API does, with the reason attached.
+    Older code and tutorials set temperature, top_p or top_k, prefill the start of
+    the reply, or turn thinking off or give it a budget. The course teaches leaving
+    them out; a lab that still sends them should fail the way the real API does, with
+    the reason attached.
     """
-    if not _CURRENT_FAMILIES.search(str(model)):
-        return
+    if str(model) not in KNOWN_MODELS:
+        raise NotFoundError(
+            "model: {}. The API serves no model with this id - check the spelling, for "
+            'example "claude-sonnet-5-5".'.format(model))
+    if "output_format" in extra:
+        raise TypeError(
+            "Messages.create() got an unexpected keyword argument 'output_format'. The "
+            "current SDK no longer takes it: pass the schema as output_config="
+            '{"format": {"type": "json_schema", "schema": ...}}.')
     body = extra.get("extra_body") or {}
     retired = [name for name, value in (("temperature", temperature),
                                         ("top_p", extra.get("top_p")),
@@ -3228,15 +3258,57 @@ def _reject_retired_controls(model: Any, temperature: Any, extra: Dict[str, Any]
                                         ("top_k", body.get("top_k"))) if value is not None]
     if retired:
         raise BadRequestError(
-            "`{}` is deprecated for this model ({}). The current Opus, Sonnet and Fable "
-            "models reject temperature, top_p and top_k - leave them out, and choose the "
-            "model and the effort level instead.".format(retired[0], model))
+            "`{}` is deprecated for this model ({}). Current Claude models reject "
+            "temperature, top_p and top_k - leave them out, and choose the model and the "
+            "effort level instead.".format(retired[0], model))
     last = messages[-1] if messages else None
     role = last.get("role") if isinstance(last, dict) else getattr(last, "role", None)
-    if role == "assistant":
+    if role == "assistant" and str(model) not in _PREFILL_MODELS:
         raise BadRequestError(
             "{} does not support prefilling the assistant's reply: the last message "
             "must come from the user.".format(model))
+    _check_thinking(str(model), extra.get("thinking"), output_config)
+
+
+def _check_thinking(model: str, thinking: Any, output_config: Any) -> None:
+    """The thinking settings each model accepts, refused the way the API refuses them.
+
+    Current models think adaptively: leave `thinking` out (or send {"type": "adaptive"})
+    and steer with the effort level. The simulator itself never thinks.
+    """
+    if thinking is None:
+        return
+    kind = thinking.get("type") if isinstance(thinking, dict) else None
+    effort = output_config.get("effort") if isinstance(output_config, dict) else None
+    if kind == "adaptive":
+        return
+    if kind == "disabled":
+        if _THINKING_ALWAYS_ON.search(model):
+            raise BadRequestError(
+                'thinking type "disabled" is not supported by {}: its thinking cannot be '
+                "turned off. Leave `thinking` out and choose a lower effort level "
+                "instead.".format(model))
+        if model in _THINKING_OFF_UP_TO_HIGH and effort in ("xhigh", "max"):
+            raise BadRequestError(
+                'thinking type "disabled" is not supported by {} at effort {!r}: only at '
+                '"high" or below.'.format(model, effort))
+        return
+    if kind == "enabled" or (isinstance(thinking, dict) and "budget_tokens" in thinking):
+        if model not in _BUDGET_MODELS:
+            raise BadRequestError(
+                "thinking.budget_tokens is not supported by {}: current models decide "
+                "for themselves how long to think. Leave `thinking` out and set the "
+                "effort level instead.".format(model))
+        return
+    if kind == "between_tools":
+        if model != "claude-sonnet-5-5" or effort in ("xhigh", "max") or len(thinking) > 1:
+            raise BadRequestError(
+                'thinking type "between_tools" is accepted only by claude-sonnet-5-5, '
+                'alone, at effort "high" or below.')
+        return
+    raise BadRequestError(
+        'thinking.type must be "adaptive", "disabled", "enabled" or "between_tools", '
+        "got {!r}".format(kind))
 
 
 def _check_tool_protocol(messages: Sequence[Any], tools: Any = None) -> None:
@@ -3383,7 +3455,7 @@ class MockMessages:
                        system=system, temperature=temperature,
                        stop_sequences=stop_sequences, tools=tools,
                        tool_choice=tool_choice, output_config=output_config)
-        _reject_retired_controls(model, temperature, extra, messages)
+        _reject_retired_controls(model, temperature, extra, messages, output_config)
         _check_tool_protocol(messages, tools)
         # What the server or the network does before any reply is written.
         if self._client.api_key is not None:
@@ -3752,8 +3824,8 @@ class MockBatches:
                 message = self._client.messages.create(**params)
                 result = ns(type="succeeded", message=message)
             except APIStatusError as exc:
-                kind = {400: "invalid_request_error", 401: "authentication_error"}.get(
-                    exc.status_code, "api_error")
+                kind = {400: "invalid_request_error", 401: "authentication_error",
+                        404: "not_found_error"}.get(exc.status_code, "api_error")
                 result = ns(type="errored", error=ns(type="error", error=ns(
                     type=kind, message=str(exc))))
             results.append(ns(custom_id=request["custom_id"], result=result))
@@ -3883,8 +3955,8 @@ def load_dotenv(dotenv_path: Optional[str] = None, *_: Any, **__: Any) -> bool:
 # messages.create(). A lab notebook taken home and run against that SDK would die
 # with a TypeError on the very line the temperature lab is about, so when the
 # installed SDK has dropped the parameter we forward it through extra_body and the
-# code the student wrote keeps running unchanged. Newer models (Claude Sonnet 5,
-# Opus 4.7 and later) reject the parameter server-side; that 400 is left alone.
+# code the student wrote keeps running unchanged. Current Claude models reject the
+# parameter server-side; that 400 is left alone.
 _SAMPLING_PARAMS = ("temperature", "top_p", "top_k")
 
 
@@ -3894,8 +3966,8 @@ def _forward_sampling_params(kwargs: Dict[str, Any], version: str) -> Dict[str, 
     if moved:
         _warn_once(
             "anthropic {} no longer accepts {} in messages.create(); forwarding it via "
-            "extra_body so this notebook still runs. Claude Sonnet 5 / Opus 4.7+ reject "
-            "the parameter altogether - drop it when you move to those models.".format(
+            "extra_body so this notebook still runs. Current Claude models reject the "
+            "parameter altogether - drop it.".format(
                 version, ", ".join(sorted(moved))))
         body = dict(kwargs.get("extra_body") or {})
         body.update(moved)
@@ -4896,8 +4968,9 @@ def lab_info() -> None:
     print("    system -> detected rules change which reply is returned")
     print("    tools -> tool_use blocks; the next step follows your tool_results")
     print("    tool protocol -> every tool_use needs its tool_result, as in the API")
-    print("    temperature, top_p, top_k, prefill, forced tool_choice -> rejected by")
-    print("      current Opus/Sonnet/Fable models, as in the API")
+    print("    temperature, top_p, top_k, prefill, thinking off or with a budget,")
+    print("      an unknown model id -> rejected by current Claude models, as in the API")
+    print("    forced tool_choice -> rejected by current Opus/Sonnet/Fable models")
     print("    message shape -> .content, .stop_reason, .usage, .model_dump_json()")
     print("")
     print("  NOT simulated (raises or is ignored):")
@@ -5078,10 +5151,9 @@ def _task1(response: Any, **_: Any) -> Tuple[bool, str, str]:
                      "The next task reads several fields from it.")
     if not response.content:
         return _fail("The response came back with no content blocks.")
-    first = response.content[0]
-    if getattr(first, "type", None) != "text":
-        return _fail("content[0] is a {!r} block, not a text block.".format(
-            getattr(first, "type", "?")))
+    first = next((b for b in response.content if getattr(b, "type", None) == "text"), None)
+    if first is None:
+        return _fail("The response came back without a text block.")
     if not first.text.strip():
         return _fail("The reply text is empty.")
     if getattr(response, "simulated", False) and _effort_of(response) != "low":
@@ -5111,7 +5183,8 @@ def _task12_3(response: Any, reply_text: Any, stop_reason: Any, input_tokens: An
                      "then run the cell again.")
     if reply_text != _text_of(response):
         return _fail("`reply_text` is not the text carried by this response.",
-                     "Read it out of the object: response.content[0].text")
+                     "Join the text blocks: "
+                     '"".join(b.text for b in response.content if b.type == "text")')
     if stop_reason != response.stop_reason:
         return _fail("`stop_reason` is {!r}, but response.stop_reason is {!r}.".format(
             stop_reason, response.stop_reason))
