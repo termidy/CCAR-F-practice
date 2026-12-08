@@ -58,7 +58,13 @@ In course order. Most labs mirror a script in [`shopassist/`](../shopassist/); l
 ## The simulator follows the current API
 
 The labs use `claude-sonnet-5-5` and `output_config={"effort": "low"}`, as the lectures
-do. Like the real API, the simulator rejects `temperature`, `top_p`, `top_k`, an assistant
-prefill and a forced `tool_choice` on current Opus, Sonnet and Fable models. It also
-enforces the tool protocol: every `tool_use` needs its `tool_result` in the next message.
-A mistake you make offline gives the same error the API would.
+do. Like the real API, the simulator rejects `temperature`, `top_p`, `top_k` and an
+assistant prefill on current Claude models, thinking turned off or given a budget where the
+model refuses it, a model id the API does not serve, and a forced `tool_choice` on current
+Opus, Sonnet and Fable models. It also enforces the tool protocol: every `tool_use` needs
+its `tool_result` in the next message. A mistake you make offline gives the same error the
+API would.
+
+The simulator never returns a thinking block, but on current models a real reply can start
+with one. So the labs read the reply's text blocks,
+`"".join(b.text for b in response.content if b.type == "text")`, and never `content[0]`.
