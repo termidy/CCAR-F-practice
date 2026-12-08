@@ -11,7 +11,11 @@ $DIFF" \
 
 python -c "
 import json
-review = json.load(open('review.json'))['structured_output']
+result = json.load(open('review.json'))
+review = result.get('structured_output')
+if review is None:
+    print('No structured verdict came back:', result.get('result') or result)
+    exit(1)
 print(review['verdict'], '-', review['reason'])
 if review['verdict'] != 'approve':
     exit(1)
