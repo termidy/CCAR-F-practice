@@ -35,6 +35,8 @@ def ask_claude(messages):
         },
         messages=messages,
     )
+    if response.stop_reason == "max_tokens":
+        return None   # cut off: the JSON is incomplete, or there is no text at all
     for block in response.content:
         if block.type == "text":
             return block.text
@@ -54,6 +56,9 @@ def extract(email):
     messages = [{"role": "user", "content": prompt}]
     for attempt in [1, 2, 3]:
         text = ask_claude(messages)
+        if text is None:
+            print("  attempt", attempt, "cut off by max_tokens, no JSON to read")
+            continue
         data = json.loads(text)
         order_id = data["order_id"]
         if is_valid(order_id):

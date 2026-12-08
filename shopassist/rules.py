@@ -23,9 +23,14 @@ def ask(messages):
         system=SYSTEM,
         messages=messages,
     )
+    reply = ""
     for block in response.content:
         if block.type == "text":
             reply = block.text
+    if not reply:
+        # max_tokens ran out while Claude was still thinking: no text block
+        print("(no reply text, stop_reason:", response.stop_reason + ")")
+        return reply
     print(reply)
     return reply
 
@@ -39,7 +44,8 @@ def say(text):
         return
     history.append({"role": "user", "content": text})
     reply = ask(history)
-    history.append({"role": "assistant", "content": reply})
+    if reply:
+        history.append({"role": "assistant", "content": reply})
 
 
 say("Write me a short poem about jackets.")

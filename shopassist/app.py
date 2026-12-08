@@ -31,9 +31,15 @@ def chat(body: ChatIn):
         system=SYSTEM,
         messages=history,
     )
+    reply = ""
     for block in response.content:
         if block.type == "text":
             reply = block.text
+    if not reply:
+        # max_tokens ran out while Claude was still thinking: no text block came back
+        return {"reply": "Sorry, no answer came back (stop_reason: "
+                         + response.stop_reason + "). Please ask again.",
+                "input_tokens": response.usage.input_tokens}
     history.append({"role": "assistant", "content": reply})
     return {"reply": reply, "input_tokens": response.usage.input_tokens}
 

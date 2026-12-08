@@ -43,8 +43,9 @@ results = run_batch(MESSAGES)
 failed = {}
 for custom_id, result in results.items():
     if result.type == "succeeded":
-        # the answer is the last block: with adaptive thinking a thinking block can come first
-        print(custom_id, "ok:", result.message.content[-1].text[:60])
+        # the answer is in the text blocks: with adaptive thinking a thinking block can come first
+        text = "".join(b.text for b in result.message.content if b.type == "text")
+        print(custom_id, "ok:", text[:60])
     else:
         print(custom_id, result.type)
         failed[custom_id] = MESSAGES[custom_id]

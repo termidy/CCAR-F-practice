@@ -36,6 +36,8 @@ def extract(email):
                        "customer email.\n\n" + email,
         }],
     )
+    if response.stop_reason == "max_tokens":
+        return None   # cut off: the JSON is incomplete, or there is no text at all
     for block in response.content:
         if block.type == "text":
             return json.loads(block.text)

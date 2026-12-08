@@ -19,7 +19,9 @@ response = client.messages.create(
     }],
 )
 
-print(response.content[0].text)
+# The reply is in its text blocks. On current models a thinking block can come
+# first, so content[0] is not always the text.
+print("".join(b.text for b in response.content if b.type == "text"))
 print("stop_reason:", response.stop_reason)
 print("usage:", response.usage.input_tokens,
       response.usage.output_tokens)

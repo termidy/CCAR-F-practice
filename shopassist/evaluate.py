@@ -25,7 +25,7 @@ PROMPT_V1 = (
 def answer(system, text):
     response = client.messages.create(
         model=MODEL,
-        max_tokens=100,
+        max_tokens=1000,   # room to think first, then answer
         output_config={"effort": "low"},
         system=system,
         messages=[{"role": "user", "content": text}],
@@ -33,6 +33,8 @@ def answer(system, text):
     for block in response.content:
         if block.type == "text":
             return block.text
+    # no text block: max_tokens ran out while Claude was still thinking
+    return "(no answer, stop_reason: " + response.stop_reason + ")"
 
 
 def evaluate(name, system):
