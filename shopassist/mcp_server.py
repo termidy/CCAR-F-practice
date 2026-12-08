@@ -1,7 +1,11 @@
 import json
+from pathlib import Path
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 server = MCPServer("shopassist")
+# next to this file, whatever folder the server is started from
+TRACE = Path(__file__).parent / ".trace" / "trace.jsonl"
 
 ORDERS = {
     "ORD-12345678": {
@@ -18,7 +22,7 @@ ORDERS = {
 
 
 def log(tool, order_id):
-    with open(".trace/trace.jsonl", "a") as f:
+    with open(TRACE, "a") as f:
         f.write(json.dumps({"event": "tool", "tool": tool,
                             "order_id": order_id}) + "\n")
 
@@ -40,8 +44,18 @@ def start_return(order_id: str) -> dict:
     window. Returns the return label number."""
     log("start_return", order_id)
     order = ORDERS.get(order_id)
+    if order is None:
+        # ToolError marks the call as failed (the protocol's isError);
+        # the structured error travels in the message as JSON
+        raise ToolError(json.dumps({
+            "isError": True,
+            "errorCategory": "business",
+            "isRetryable": False,
+            "customerMessage": "We could not find an order with this ID.",
+            "developerMessage": f"no order {order_id}",
+        }))
     if order["delivered_days_ago"] > 30:
-        return {
+        raise ToolError(json.dumps({
             "isError": True,
             "errorCategory": "business",
             "isRetryable": False,
@@ -49,7 +63,7 @@ def start_return(order_id: str) -> dict:
                                "return window.",
             "developerMessage": "delivered_days_ago="
                                 f"{order['delivered_days_ago']} > 30",
-        }
+        }))
     return {"return_label": "RET-2048", "order_id": order_id}
 
 
