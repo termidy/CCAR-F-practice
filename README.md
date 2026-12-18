@@ -31,6 +31,9 @@ always the text. The scripts and labs read the text blocks instead,
 `content[0]`. And if `max_tokens` runs out while Claude is still thinking, no text block comes back at all: check
 `stop_reason` before you use the reply.
 
+18 December 2026: `validate.py` accepts only `ORD-` and exactly eight digits (or null), and its retry message says what a
+valid ID looks like; `emails/001.txt` says the jacket arrived twenty days ago, as in the lessons.
+
 ## The lessons
 
 In the order of the course.

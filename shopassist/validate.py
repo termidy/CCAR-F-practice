@@ -1,4 +1,5 @@
 import json
+import re
 from dotenv import load_dotenv
 from anthropic import Anthropic
 
@@ -45,7 +46,7 @@ def ask_claude(messages):
 def is_valid(order_id):
     if order_id is None:
         return True
-    if order_id.startswith("ORD-") and len(order_id) == 12:
+    if re.fullmatch(r"ORD-[0-9]{8}", order_id):
         return True
     return False
 
@@ -66,7 +67,9 @@ def extract(email):
         error = order_id + " is not a valid order ID"
         print("  attempt", attempt, "rejected:", error)
         messages.append({"role": "assistant", "content": text})
-        feedback = error + ". Fix it, or use null."
+        feedback = (error + ". Expected ORD- followed by exactly 8 digits. "
+                    "Copy only an ID present in the original email. "
+                    "If no valid ID exists, set order_id to null.")
         messages.append({"role": "user", "content": feedback})
     return None
 
