@@ -45,7 +45,7 @@ def extract(email):
 
 EMAILS = [
     "Hi, I want to return the blue jacket from order "
-    "ORD-12345678. It arrived last week but it is too small. Alex",
+    "ORD-12345678. It arrived twenty days ago but it is too small. Alex",
     "Hello, the shoes I got are damaged. Please tell me how "
     "to send them back. Thanks, Sam",
 ]
