@@ -21,9 +21,13 @@ def make_tool(name, description, fields):
     }
 
 
+MAX_ROUNDS = 10   # a cap on tool rounds for one agent
+
+
 def run_agent(name, system, tools, task):
+    allowed = {tool["name"] for tool in tools}   # this agent's tools only
     messages = [{"role": "user", "content": task}]
-    while True:
+    for _ in range(MAX_ROUNDS):
         response = client.messages.create(
             model=MODEL, max_tokens=600,
             output_config={"effort": "low"},
@@ -35,15 +39,21 @@ def run_agent(name, system, tools, task):
         results = []
         for block in response.content:
             if block.type == "tool_use":
-                output = FUNCTIONS[block.name](**block.input)
+                if block.name in allowed:
+                    output = FUNCTIONS[block.name](**block.input)
+                else:
+                    output = {"error": f"{block.name} is not a tool of this agent"}
                 print(f"  [{name}] {block.name}({block.input})")
                 results.append({"type": "tool_result",
                                 "tool_use_id": block.id,
                                 "content": json.dumps(output)})
         messages.append({"role": "user", "content": results})
-    for block in response.content:
-        if block.type == "text":
-            return block.text
+    if response.stop_reason != "end_turn":
+        # max_tokens cuts the answer, refusal is not an answer, and
+        # tool_use here means the round cap was hit.
+        print(f"  [{name}] stopped early: {response.stop_reason}")
+    return "".join(block.text for block in response.content
+                   if block.type == "text")
 
 
 ORDERS = {
@@ -83,6 +93,12 @@ def list_charges(order_id):
 
 
 def refund_charge(order_id, amount):
+    # The rule lives in code, not only in the prompt: refund a charge
+    # only when another charge of the same amount is still there.
+    same = [c for c in CHARGES.get(order_id, []) if c["amount"] == amount]
+    if len(same) < 2:
+        return {"error": "no duplicate charge of this amount"}
+    CHARGES[order_id].remove(same[-1])   # a second refund now fails
     return {"refunded": amount, "order_id": order_id}
 
 

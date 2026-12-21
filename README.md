@@ -40,6 +40,12 @@ starts with a fresh `case`, so one test no longer leaves a customer ID for the n
 (`MAX_ROUNDS`) and says when it stopped for anything but `end_turn` (`max_tokens`, `refusal`, or the cap). The video
 shows the earlier version; `starting-points/p13_agent.start.py` has the same loop.
 
+20 December 2026: `coordinator.py` has the same loop in `run_agent()`: a round cap, a note when an agent stops for
+anything but `end_turn`, and all the text blocks of the last reply. Each agent runs only the tools it was given (the
+model sees its own list, and the code checks the name too). `refund_charge()` refunds only when a second charge of the
+same amount is still there, so the rule lives in code, not only in the billing agent's prompt, and a second refund of
+the same charge fails. The video shows the earlier version; the run gives the same five calls.
+
 ## The lessons
 
 In the order of the course.
