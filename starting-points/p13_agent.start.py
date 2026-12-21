@@ -101,9 +101,12 @@ TOOL_FUNCTIONS = {"get_customer": get_customer,
                   "escalate": escalate}
 
 
+MAX_ROUNDS = 10   # a cap on tool rounds in one conversation
+
+
 def run(text):
     messages = [{"role": "user", "content": text}]
-    while True:
+    for _ in range(MAX_ROUNDS):
         response = client.messages.create(
             model=MODEL, max_tokens=600,
             output_config={"effort": "low"},
@@ -123,6 +126,10 @@ def run(text):
                                 "content": json.dumps(output),
                                 "is_error": bool(output.get("isError"))})
         messages.append({"role": "user", "content": results})
+    if response.stop_reason != "end_turn":
+        # max_tokens cuts the answer, refusal is not an answer, and
+        # tool_use here means the round cap was hit.
+        print("Stopped early:", response.stop_reason)
     for block in response.content:
         if block.type == "text":
             print("ShopAssist:", block.text)

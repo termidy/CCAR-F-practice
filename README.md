@@ -34,6 +34,12 @@ always the text. The scripts and labs read the text blocks instead,
 18 December 2026: `validate.py` accepts only `ORD-` and exactly eight digits (or null), and its retry message says what a
 valid ID looks like; `emails/001.txt` says the jacket arrived twenty days ago, as in the lessons.
 
+20 December 2026: `agent.py` lets `escalate` through the gate before verification (a customer who asks for a person is
+handed over at once; escalate reads no order), and a third run, "I want to talk to a person.", shows it. Each `run()`
+starts with a fresh `case`, so one test no longer leaves a customer ID for the next. The loop has a round cap
+(`MAX_ROUNDS`) and says when it stopped for anything but `end_turn` (`max_tokens`, `refusal`, or the cap). The video
+shows the earlier version; `starting-points/p13_agent.start.py` has the same loop.
+
 ## The lessons
 
 In the order of the course.

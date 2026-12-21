@@ -10,8 +10,9 @@ SYSTEM = (
     "You are ShopAssist, an online store's support assistant. "
     "Use the tools for customers, orders and returns; the tools "
     "check the policy and tell you what is missing. If a tool "
-    "refuses and the customer still needs help, hand the case "
-    "to a person with escalate. Answer in two sentences."
+    "refuses and the customer still needs help, or the customer "
+    "asks for a person, hand the case to a person with escalate. "
+    "Answer in two sentences."
 )
 
 CUSTOMERS = {"alex@example.com": "CUS-1001"}
@@ -58,7 +59,8 @@ TOOLS = [
         "name": "escalate",
         "description": "Hand the case to a human agent with a short "
                        "reason. Use it when a tool refused and the "
-                       "customer still needs help.",
+                       "customer still needs help, or at once when "
+                       "the customer asks for a person.",
         "input_schema": {
             "type": "object",
             "properties": {"reason": {"type": "string"}},
@@ -108,7 +110,9 @@ TOOL_FUNCTIONS = {"get_customer": get_customer,
 
 def before_tool(name, args):
     """The hook: runs before every tool call and can block it."""
-    if name != "get_customer" and case["customer_id"] is None:
+    # get_customer and escalate run before verification: a request
+    # for a person goes through at once, and escalate reads no order.
+    if name not in ("get_customer", "escalate") and case["customer_id"] is None:
         return {"isError": True, "errorCategory": "permission",
                 "customerMessage": "Please give your email first."}
     if name == "start_return" and args["order_id"] != case["order_id"]:
@@ -117,9 +121,14 @@ def before_tool(name, args):
     return None
 
 
+MAX_ROUNDS = 10   # a cap on tool rounds in one conversation
+
+
 def run(text):
+    # Each run is a new conversation, so it starts with a fresh case.
+    case.update(customer_id=None, order_id=None, escalated=False)
     messages = [{"role": "user", "content": text}]
-    while True:
+    for _ in range(MAX_ROUNDS):
         response = client.messages.create(
             model=MODEL, max_tokens=600,
             output_config={"effort": "low"},
@@ -141,6 +150,10 @@ def run(text):
                                 "content": json.dumps(output),
                                 "is_error": bool(output.get("isError"))})
         messages.append({"role": "user", "content": results})
+    if response.stop_reason != "end_turn":
+        # max_tokens cuts the answer, refusal is not an answer, and
+        # tool_use here means the round cap was hit.
+        print("Stopped early:", response.stop_reason)
     for block in response.content:
         if block.type == "text":
             print("ShopAssist:", block.text)
@@ -150,3 +163,4 @@ def run(text):
 run("I want to return the lamp from order ORD-87654321.")
 run("Hi, I am alex@example.com. The lamp from order ORD-87654321 "
     "arrived broken and I want to return it.")
+run("I want to talk to a person.")
