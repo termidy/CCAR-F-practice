@@ -9121,10 +9121,10 @@ def _af_cc_3(without: Any, with_allowed: Any, **_: Any) -> Tuple[bool, str, str]
         return _fail("Without allowed-tools, the python command should not run in print mode.")
     if len(with_allowed.get("commands", [])) != 1 or "outside" not in with_allowed["result"]:
         return _fail("With allowed-tools, the skill should run its command and report: {!r}."
-                     .format(with_allowed.get("result")), "allowed-tools: Bash(python *)")
+                     .format(with_allowed.get("result")), "allowed-tools: Bash(python check_order.py *)")
     return _ok("Both times Claude picked the skill from its description. Without allowed-tools "
-               "its python command waited for an approval that print mode cannot give; with "
-               "Bash(python *) pre-approved, it ran: {!r}".format(with_allowed["result"]))
+               "its script waited for an approval that print mode cannot give; with "
+               "Bash(python check_order.py *) pre-approved, it ran: {!r}".format(with_allowed["result"]))
 
 
 @task("ci_envelope", title="Review in print mode, read the verdict as data", lab="ci_review",

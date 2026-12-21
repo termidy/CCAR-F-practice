@@ -46,6 +46,11 @@ model sees its own list, and the code checks the name too). `refund_charge()` re
 same amount is still there, so the rule lives in code, not only in the billing agent's prompt, and a second refund of
 the same charge fails. The video shows the earlier version; the run gives the same five calls.
 
+20 December 2026: the `order-check` skill runs `python check_order.py <ORDER_ID>` and pre-approves only that script,
+`allowed-tools: Bash(python check_order.py *)`. The video's `Bash(python *)` pre-approved any Python command, `python -c`
+included. `check_order.py` accepts only `ORD-` and eight digits. The run gives the same answer as the video: the lamp,
+delivered 45 days ago, 15 days outside the return window.
+
 ## The lessons
 
 In the order of the course.
@@ -67,7 +72,7 @@ In the order of the course.
 | BUILD: ShopAssist becomes an agentic system | `agent.py` (start: `starting-points/p13_agent.start.py`) | `python agent.py` - a gate before the loop, a hook before every tool, escalation as a tool |
 | Coordinator and subagents in code | `coordinator.py` | `python coordinator.py` - a coordinator calls two specialised agents as tools |
 | Running a batch: `custom_id` and failures | `batch.py` | `python batch.py` - Message Batches API: send four requests, match results by `custom_id`, retry only the failed ones (a batch can take several minutes) |
-| Claude Code hands-on: CLAUDE.md, rules and a skill | `CLAUDE.md`, `.claude/rules/tools.md`, `.claude/skills/order-check/SKILL.md` | `claude -p "Use the order-check skill for order ORD-87654321." --allowedTools "Skill,Bash(python *)"` |
+| Claude Code hands-on: CLAUDE.md, rules and a skill | `CLAUDE.md`, `.claude/rules/tools.md`, `.claude/skills/order-check/SKILL.md`, `check_order.py` | `claude -p "Use the order-check skill for order ORD-87654321." --allowedTools "Skill,Bash(python check_order.py *)"` |
 | Claude Code in CI: `-p` and JSON output | `ci_review.sh`, `review_schema.json` | break a tool convention in `mcp_server.py`, then `sh ci_review.sh` |
 
 The order IDs the tools know are `ORD-12345678` (a jacket, delivered 20 days ago) and `ORD-87654321` (a lamp, delivered 45 days ago).
