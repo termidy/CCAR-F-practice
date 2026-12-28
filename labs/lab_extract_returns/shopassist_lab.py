@@ -2509,7 +2509,7 @@ class _BaseModel:
     def __init__(self, **data: Any) -> None:
         fields: Dict[str, Any] = {}
         for klass in reversed(type(self).__mro__):
-            fields.update(klass.__dict__.get("__annotations__", {}))
+            fields.update(getattr(klass, "__annotations__", None) or {})   # also Python 3.14+, where the class dict no longer holds them
         for name, kind in fields.items():
             if name not in data:
                 raise ValueError("{}: Field required - the request body has no {!r}."
